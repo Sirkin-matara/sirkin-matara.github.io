@@ -1,0 +1,46 @@
+name: Sirkin Matara - validate Pages candidate (no publication)
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_public_only_qa:
+        description: Confirm public static simulator QA only, no deployment
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: sirkin-matara-pages-qa
+  cancel-in-progress: false
+jobs:
+  pages_qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Require separate public repo and confirmation
+        env:
+          PRIVATE_REPO: ${{ github.event.repository.private }}
+          REPO: ${{ github.repository }}
+          CONFIRMED: ${{ inputs.confirm_public_only_qa }}
+        run: |
+          test "$PRIVATE_REPO" = false
+          test "$(printf '%s' "$REPO" | tr '[:upper:]' '[:lower:]')" = "sirkin-matara/sirkin-matara.github.io"
+          test "$CONFIRMED" = true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify only expected public file paths and checksums; HTTP test at Pages domain root
+        run: python3 -B scripts/validate_pages.py --repo . --output "$RUNNER_TEMP/pages-static-valid"
+      - name: Install pinned Playwright and real Chromium (software repositories only)
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/browser-venv"
+          "$RUNNER_TEMP/browser-venv/bin/python" -m pip install --only-binary=:all: --no-deps playwright==1.62.0 pyee==13.0.1 greenlet==3.5.5 typing-extensions==4.16.0
+          "$RUNNER_TEMP/browser-venv/bin/python" -m playwright install --with-deps --only-shell chromium
+      - name: Test whole simulator under Pages domain root (all external browser requests blocked)
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/browser-venv/bin/python" -B scripts/validate_pages.py --repo . --output "$RUNNER_TEMP/pages-browser-valid" --browser
+      - name: No publication, no original site changes
+        if: always()
+        run: echo "QA only; nothing is deployed or published by this workflow"
