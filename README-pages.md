@@ -1,11 +1,22 @@
-# Sirkin Matara — public static Pages candidate (25.12.2026)
-This is the public-only site snapshot from the protected local distribution associated with existing public ChatGPT Site version 9, commit 438c7b3ac8660c12ff068c7e6171539f038610e4. The current hosted version was checked via read-only Sites metadata. All 114 files match the full unified v2 manifest byte-for-byte. Existing public simulation sample defaults retained per user confirmation. No private source DWFx, XLSX, PDF, project archive, pipeline, credentials or internal logs are included. The site contains the previously public apartment data, derived ratings and apartment plan image assets, and hyperlinks to existing public references. No external service access is needed for calculations.
-## Setup
-Separate repository: sirkin-matara/sirkin-matara.github.io, public. Existing private Sirkin-matara must remain private.
-Upload exactly both ZIPs (each below 25 MiB), intact at repository root; do not upload this setup checkpoint ZIP. Commit the QA manifest, workflow and scripts from this checkpoint. Do NOT enable Pages yet. Manual workflow "Sirkin Matara - validate Pages candidate (no publication)" requires explicit confirmation and uses contents:read, no push/schedule/deployment. It reconstructs exactly the 114 allowed public paths, checks ZIP/file hashes, verifies HTTP at / and all assets, and uses Chromium real-browser regression tests with outbound browser access blocked. Browser tests are pending on GitHub, not established by local checks.
-## Local QA evidence
-All original node checks passed: 253 rows original + 253 corrected, 55 types, 506 round-trip checks, 46 corrections (38 target + 8 free); exact score/rank matching for 253 homes against separate historical ranking output. All 114 files matched the protected manifest; hashes of HTTP response bytes under Pages domain root matched. Original assets remained untouched. No access to municipal site performed. Two archives together contain the exact 114 public files; 57 per archive. Local Chromium binary is unavailable; remote browser QA still necessary.
-## Migration limitation
-Favorites use browser localStorage under the site's own origin. Changing to github.io will not automatically transfer stored preferences from chatgpt.site. Existing favorites remain at the old origin; consider a separate explicit export/import plan if needed. No changes to the existing hosted site or private repo were made.
-## Future publication
-Only after successful QA and explicit confirmation, create a separate manually triggered Pages deployment workflow that reconstructs the same pinned public bytes and uploads only its verified static output. No automatic publish from a push or monitoring action. The expected new organization Pages URL, subject to actual deployment, is https://sirkin-matara.github.io/. Old public ChatGPT Site stays in service.
+# Sirkin Matara — public static GitHub Pages
+**Status checkpoint: 25 December 2026.** [Live website](https://sirkin-matara.github.io/).
+
+This public-only repository serves an independent apartment-selection simulator for Sirkin. The first approved export is the original public ChatGPT Site v9 snapshot, based on drawing version 13. The public export contains apartment data, derived ratings, public plan-image assets and links. Financial calculations and favorites run in the browser; there is no private analysis backend in this repository.
+
+## Verified publication history
+| Milestone | Evidence |
+|---|---|
+| Browser QA of the original 114-file public export | [Run 51791949325](https://github.com/Sirkin-matara/sirkin-matara.github.io/actions/runs/51791949325) — 15/15 checks, 253 apartments (202 target), 55 types, 46 corrections, 404 independent finance calculations |
+| First deployment | [Run 51792801373](https://github.com/Sirkin-matara/sirkin-matara.github.io/actions/runs/51792801373) — published 114 verified public files |
+| Site-ownership verification file | [Run 51794863783](https://github.com/Sirkin-matara/sirkin-matara.github.io/actions/runs/51794863783) — `ads.txt` deployed; this is not an advertising script |
+| About and privacy pages | [Run 51796292290](https://github.com/Sirkin-matara/sirkin-matara.github.io/actions/runs/51796292290) — 117 public files, original page footer plus two information pages and ads.txt; original data/assets unchanged |
+
+Live routes: [simulator](https://sirkin-matara.github.io/), [about](https://sirkin-matara.github.io/about.html), [privacy](https://sirkin-matara.github.io/privacy.html), [ads.txt](https://sirkin-matara.github.io/ads.txt). Site ownership verification and review request do not establish AdSense approval; no live advertising code was added in the verified deployments.
+
+## Deployment boundaries
+- The two pinned original public ZIPs remain unchanged.
+- Deploy only reviewed, allowlisted public output using the manually dispatched, explicitly confirmed, pinned workflow for that exact release. No push-triggered deployment and no municipal-monitor-to-publication link.
+- Private raw DWFx, original spreadsheets, private PDFs, source archives, internal analysis code/evidence and credentials are not publishable merely because this repository is public.
+- A new source or data revision requires separate verification and approval. Historical QA fixtures are not new official drawing versions.
+- User favorites are browser-local to the site's origin. They do not automatically migrate from the older ChatGPT Site; that site remains unchanged.
+- For general non-personal feedback use the repository's [Issues](https://github.com/Sirkin-matara/sirkin-matara.github.io/issues). Do not post personal or financial information.
