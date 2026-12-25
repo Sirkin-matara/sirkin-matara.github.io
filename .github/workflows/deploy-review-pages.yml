@@ -1,0 +1,119 @@
+name: Sirkin Matara - publish site information for AdSense review (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_review_pages:
+        description: Publish privacy and about pages only - no ad scripts
+        required: true
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: sirkin-matara-pages-publish
+  cancel-in-progress: false
+jobs:
+  prepare_public_site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Require exact public repository, main branch and intentional confirmation
+        env:
+          PRIVATE_REPO: ${{ github.event.repository.private }}
+          REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.repository_id }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          CONFIRMED: ${{ inputs.confirm_review_pages }}
+        run: |
+          set -euo pipefail
+          test "$PRIVATE_REPO" = false
+          test "$(printf '%s' "$REPO" | tr '[:upper:]' '[:lower:]')" = "sirkin-matara/sirkin-matara.github.io"
+          test "$REPO_ID" = 1511370676
+          test "$EVENT" = workflow_dispatch
+          test "$REF" = refs/heads/main
+          test "$CONFIRMED" = true
+      - name: Checkout pinned v9, ads.txt and approved information pages
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 983c70e9bf16556d26b50118c43955d24c1aff10
+          persist-credentials: false
+      - name: Verify 114 unchanged public files and one approved ads.txt
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 983c70e9bf16556d26b50118c43955d24c1aff10
+          sha256sum --strict --check <<'HASHES'
+          dda3edd0f1afd4526b6283af982e7ad2bad5fbe7bf9e3ce2146bbd6afd4d046f  public-manifest.json
+          febce7185fc69861b686c4741df7a8f9c938752bae935123a5cf71271a75c1ee  scripts/validate_pages.py
+          47bf793db7c566ac11a3adb1fd2059f8c77d87d843d8c5ee39d5be14beba1fb2  sirkin-pages-v9-part01.zip
+          321ec74740cef7cdd27abf4416635acbe52faf014c3623c2984e0638da77c093  sirkin-pages-v9-part02.zip
+          458054c702b53e89a41cbe912d6cdfcd177daeae7314bf5140d0d0b0a427d277  ads.txt
+          3053bf0ea4762124602245a1e318e91919364f60d9191bf428bfd50fdf098920  pages-info/about.html
+          c3b500587e9847b87ff86c6e82e3b9be308db59c190bd968f3057e07c74b9e3b  pages-info/privacy.html
+          4428c77525237bd96e188b3f7f1eb2bf4ae5029a25cdabe7749633aa14e38731  pages-info/prepare_info_site.py
+          5395ab0afd256884390cc011abe9bc0d23aed42001cf3d5a1c46ee2cb0ff9fd2  pages-info/verify_info_browser.py
+          HASHES
+          test -f ads.txt && test ! -L ads.txt
+          python3 -B scripts/validate_pages.py --repo . --output "$RUNNER_TEMP/pages-static-approved"
+          python3 -B - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP']) / 'pages-static-approved'
+          catalog = json.loads(Path('public-manifest.json').read_text())['files']
+          files = {}
+          for p in root.rglob('*'):
+              assert not p.is_symlink(), 'Symlink rejected'
+              if p.is_dir(): continue
+              assert p.is_file(), 'Non-regular file rejected'
+              assert p.suffix in {'.html', '.js', '.css', '.png'}, 'Unexpected file format'
+              assert not any(part.startswith('.') for part in p.relative_to(root).parts), 'Hidden file rejected'
+              files[p.relative_to(root).as_posix()] = p
+          assert len(files) == 114 and set(files) == set(catalog), 'Unexpected publication set'
+          for rel, p in files.items():
+              data = catalog[rel]
+              assert p.stat().st_size == data['bytes']
+              with p.open('rb') as f:
+                  assert hashlib.file_digest(f, 'sha256').hexdigest() == data['sha256'], rel
+          # Restore the previously verified ads.txt baseline before the informational overlay.
+          ads = Path('ads.txt').read_bytes()
+          assert hashlib.sha256(ads).hexdigest() == '458054c702b53e89a41cbe912d6cdfcd177daeae7314bf5140d0d0b0a427d277'
+          assert len(ads) == 59
+          with (root / 'ads.txt').open('xb') as out:
+              out.write(ads)
+          assert (root / 'ads.txt').read_bytes() == ads
+          assert {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()} == set(catalog) | {'ads.txt'}
+          print('ADSENSE_VERIFICATION_GATE_PASS: 114 unchanged v9 files + exact ads.txt; no ad JavaScript added')
+          PY
+      - name: Add verified information pages without changing simulation logic
+        run: |
+          set -euo pipefail
+          python3 -B pages-info/prepare_info_site.py --repo . --output "$RUNNER_TEMP/pages-static-approved"
+          printf '%s  %s\n' c15d91307e23a73860656e56ced04389eacfc884b39bd1541cd5cd04736da09b "$RUNNER_TEMP/pages-static-approved/index.html" | sha256sum --strict --check
+      - name: Verify browser navigation, privacy, saved favorites and mobile layout
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/browser-venv"
+          "$RUNNER_TEMP/browser-venv/bin/python" -m pip install --only-binary=:all: --no-deps playwright==1.62.0 pyee==13.0.1 greenlet==3.5.5 typing-extensions==4.16.0
+          "$RUNNER_TEMP/browser-venv/bin/python" -m playwright install --with-deps --only-shell chromium
+          "$RUNNER_TEMP/browser-venv/bin/python" -B pages-info/verify_info_browser.py --output "$RUNNER_TEMP/pages-static-approved"
+      - name: Upload only verified public static directory
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: ${{ runner.temp }}/pages-static-approved
+          retention-days: 1
+  deploy_public_site:
+    needs: prepare_public_site
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_review_pages == true }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the verified public artifact
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
